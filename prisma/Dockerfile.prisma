@@ -1,0 +1,23 @@
+FROM node:20-alpine
+
+# Installer les dépendances requises pour Prisma
+RUN apk add --no-cache openssl
+
+WORKDIR /app
+
+# Copier uniquement les fichiers nécessaires
+COPY package*.json ./
+COPY prisma ./prisma/
+
+# Installer les dépendances
+RUN npm install -g prisma
+RUN npm install
+
+# Générer le client Prisma
+RUN npx prisma generate
+
+# Exposer le port 5555 pour Prisma Studio
+EXPOSE 5555
+
+# Commande pour démarrer Prisma Studio
+CMD ["npx", "prisma", "studio", "--port", "5555"]

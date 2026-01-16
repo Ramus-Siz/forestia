@@ -1,0 +1,22 @@
+FROM node:20-alpine
+
+# Installer les dépendances système requises
+RUN apk add --no-cache openssl
+
+WORKDIR /app
+
+# Copier les fichiers nécessaires pour les dépendances
+COPY package*.json ./
+COPY prisma ./prisma/
+
+# Installer les dépendances
+RUN npm ci
+
+# Installer Prisma CLI globalement
+RUN npm install -g prisma
+
+# Générer le client Prisma et appliquer les migrations
+RUN npx prisma generate
+
+# Commande par défaut pour exécuter les migrations
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma generate"]
