@@ -8,7 +8,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=development
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/forestia?schema=public
       - NEXTAUTH_SECRET=your-secret-key-here
       - NEXTAUTH_URL=http://localhost:3000
@@ -17,7 +17,11 @@ services:
         condition: service_healthy
       migrations:
         condition: service_completed_successfully
-    restart: unless-stopped
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    command: sh -c "npm run dev"
     networks:
       - app-network
 
@@ -48,19 +52,27 @@ services:
         condition: service_healthy
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/forestia?schema=public
+      - NODE_ENV=development
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: >
+      sh -c "npx prisma migrate deploy && 
+             npx prisma db seed && 
+             npx prisma generate"
     networks:
       - app-network
 
   prisma-studio:
-    build:
-      context: .
-      dockerfile: prisma/Dockerfile.prisma
+    image: node:20-alpine
     depends_on:
-      migrations:
-        condition: service_completed_successfully
+      - db
+    working_dir: /app
+    volumes:
+      - .:/app
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/forestia?schema=public
-      - NODE_ENV=development
+    command: npx prisma studio --port 5555
     ports:
       - "5555:5555"
     networks:

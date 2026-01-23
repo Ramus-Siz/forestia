@@ -1,6 +1,9 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
 generator client {
   provider = "prisma-client-js"
-  // output   = "../src/generated/prisma" // Suppression du output personnalisé
+  previewFeatures = ["tracing"]
 }
 
 datasource db {
@@ -8,27 +11,55 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Modèle pour les utilisateurs (admins)
 model User {
-  id            String    @id @default(cuid())
+  id            String    @id @default(uuid())
   name          String
   email         String    @unique
-  emailVerified DateTime?
+  emailVerified DateTime? @map("email_verified")
   image         String?
   password      String
-  role          UserRole  @default(USER)
-  status        UserStatus @default(PENDING)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  role          UserRole  @default(ADMIN)
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdMembers Member[]  @relation("CreatedMembers")
+
+  @@map("users")
 }
 
+// Modèle pour les membres (exploitants forestiers)
+model Member {
+  id            String    @id @default(uuid())
+  fullName      String    @map("full_name")
+  matricule     String    @unique
+  email         String    @unique
+  phone         String?
+  role          String    // ex: inventaire, surveillance, exploitation
+  zone          String?   // zone géographique
+  photoUrl      String?   @map("photo_url")
+  signatureUrl  String?   @map("signature_url")
+  certificates  String?   // JSON string array des URLs des certificats
+  status        String    @default("inactif") // actif, inactif, formation
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdById   String?   @map("created_by_id") // ID de l'admin qui a créé le membre
+  createdBy     User?     @relation("CreatedMembers", fields: [createdById], references: [id])
+
+  @@map("members")
+}
+
+// Rôles des utilisateurs
 enum UserRole {
-  SUPER_ADMIN
-  ADMIN
-  USER
+  ADMIN    // Administrateur
+  MANAGER  // Gestionnaire
+  STAFF    // Personnel
 }
 
+// Statuts des utilisateurs
 enum UserStatus {
-  PENDING
-  ACTIVE
-  REJECTED
+  ACTIVE    // Actif
+  INACTIVE  // Inactif
+  PENDING   // En attente
+  SUSPENDED // Suspendu
 }

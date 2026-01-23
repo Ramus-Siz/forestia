@@ -1,8 +1,11 @@
 # Étape de construction
 FROM node:20-alpine AS builder
 
-# Installer les dépendances système requises
-RUN apk add --no-cache openssl
+# Configurer le miroir Alpine et installer les dépendances système
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
+    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
+    apk update && \
+    apk add --no-cache openssl
 
 WORKDIR /app
 
@@ -28,18 +31,21 @@ RUN npm run build
 # Étape d'exécution
 FROM node:20-alpine
 
+# Configurer le miroir Alpine
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
+    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
+    apk update && \
+    apk add --no-cache openssl
+
 WORKDIR /app
 
-# Installer les dépendances de production uniquement
-COPY package*.json ./
-COPY prisma ./prisma/
-
-RUN npm ci --only=production
-
-# Copier les fichiers construits depuis l'étape builder
-COPY --from=builder /app/.next ./.next
+# Copier les fichiers nécessaires depuis le builder
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/next.config.js ./next.config.js
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/prisma ./prisma
 
 # Exposer le port 3000
 EXPOSE 3000

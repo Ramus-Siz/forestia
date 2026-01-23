@@ -1,7 +1,10 @@
 FROM node:20-alpine
 
-# Installer les dépendances système requises
-RUN apk add --no-cache openssl
+# Configurer le miroir Alpine
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
+    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
+    apk update && \
+    apk add --no-cache openssl
 
 WORKDIR /app
 
@@ -9,14 +12,18 @@ WORKDIR /app
 COPY package*.json ./
 COPY prisma ./prisma/
 
-# Installer les dépendances
+# Installer les dépendances et tsx
 RUN npm ci
+RUN npm install -g tsx
 
 # Installer Prisma CLI globalement
 RUN npm install -g prisma
 
-# Générer le client Prisma et appliquer les migrations
+# Générer le client Prisma
 RUN npx prisma generate
+
+# Commande par défaut pour appliquer les migrations
+CMD ["npx", "prisma", "migrate", "deploy"]
 
 # Commande par défaut pour exécuter les migrations
 CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma generate"]

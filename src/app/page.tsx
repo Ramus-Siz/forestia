@@ -182,7 +182,7 @@ export default function Home() {
             </div>
           </div>
           <div className="mt-6 text-center text-sm text-green-200">
-            {new Date().getFullYear()} Forestia. Tous droits réservés.
+            {new Date().getFullYear()} ACEFA. Tous droits réservés.
           </div>
         </div>
       </footer>
