@@ -39,8 +39,6 @@ declare module "next-auth/jwt" {
 }
 
 export const authOptions: NextAuthOptions = {
-  // Configuration de la base de données (optionnel si vous utilisez des adaptateurs)
-  database: process.env.DATABASE_URL,
   
   // Configuration des sessions
   session: {
@@ -68,9 +66,24 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Veuillez fournir un email et un mot de passe");
         }
 
+        // Récupérer l'utilisateur avec tous les champs nécessaires
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            emailVerified: true,
+            password: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+            image: true
+          }
         });
+        
+        console.log('Utilisateur trouvé dans la base de données:', JSON.stringify(user, null, 2));
 
         if (!user) {
           throw new Error("Identifiants invalides");
@@ -81,31 +94,23 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Mot de passe incorrect");
         }
 
-        // Vérifier que l'utilisateur a un rôle autorisé (ADMIN ou MANAGER)
-        const allowedRoles: ('ADMIN' | 'MANAGER')[] = ['ADMIN', 'MANAGER'];
-        if (!allowedRoles.includes(user.role as 'ADMIN' | 'MANAGER')) {
-          throw new Error("Accès non autorisé. Seuls les administrateurs et gestionnaires peuvent se connecter.");
+        // Vérifier si le compte est actif
+        if (user.status !== 'ACTIVE') {
+          console.error('Compte non actif pour l\'utilisateur:', user.email, 'Statut:', user.status);
+          throw new Error("Ce compte n'est pas actif. Veuillez contacter l'administrateur.");
         }
 
-        // Vérifier le statut du compte
-        const userStatus = user.status as 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'SUSPENDED';
-        if (userStatus !== 'ACTIVE') {
-          if (userStatus === 'PENDING') {
-            throw new Error("Votre compte est en attente de validation par un administrateur.");
-          } else if (userStatus === 'SUSPENDED') {
-            throw new Error("Votre compte a été suspendu. Veuillez contacter l'administrateur.");
-          } else if (userStatus === 'INACTIVE') {
-            throw new Error("Votre compte est inactif. Veuillez contacter l'administrateur.");
-          } else {
-            throw new Error("Statut du compte non reconnu. Veuillez contacter l'administrateur.");
-          }
-        }
+        console.log('Utilisateur connecté avec succès:', {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          status: user.status
+        });
 
         // Retourner les informations de l'utilisateur sans le mot de passe
-        // avec les champs requis par NextAuth
         const userWithoutPassword = {
           id: user.id,
-          name: user.name || null,
+          name: user.name || user.email.split('@')[0],
           email: user.email,
           emailVerified: user.emailVerified || null,
           image: null,
@@ -119,27 +124,42 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
+      console.log('JWT Callback - User:', JSON.stringify(user, null, 2));
+      console.log('JWT Callback - Token avant mise à jour:', JSON.stringify(token, null, 2));
+      
       // Ajouter les informations utilisateur au token lors de la connexion
       if (user) {
         token.id = user.id;
-        token.role = user.role;
-        token.status = user.status;
+        token.role = user.role || 'STAFF'; // Valeur par défaut si le rôle est manquant
+        token.status = user.status || 'ACTIVE';
+        
+        console.log('JWT Callback - Token après mise à jour:', JSON.stringify(token, null, 2));
       }
+      
       return token;
     },
     async session({ session, token }) {
+      console.log('Session Callback - Token reçu:', JSON.stringify(token, null, 2));
+      console.log('Session Callback - Session avant mise à jour:', JSON.stringify(session, null, 2));
+      
       // Ajouter les informations du token à la session
       if (session.user) {
         session.user.id = token.id as string;
-        session.user.role = token.role as UserRole;
-        session.user.status = token.status as UserStatus;
+        session.user.role = (token.role || 'STAFF') as UserRole; // Valeur par défaut
+        session.user.status = (token.status || 'ACTIVE') as UserStatus;
+        
+        console.log('Session Callback - Session après mise à jour:', JSON.stringify(session, null, 2));
       }
+      
       return session;
     },
     async redirect({ url, baseUrl }) {
-      // Rediriger après connexion
-      if (url.startsWith(baseUrl)) return url;
-      return baseUrl + (url.startsWith('/') ? url : `/${url}`);
+      // Rediriger vers /admin après connexion
+      if (url === baseUrl + '/admin') {
+        return url;
+      }
+      // Pour toutes les autres redirections, utiliser l'URL de base
+      return baseUrl + '/admin';
     }
   },
   

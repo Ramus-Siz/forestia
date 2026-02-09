@@ -1,29 +1,36 @@
-FROM node:20-alpine
+FROM node:20-slim
 
-# Configurer le miroir Alpine
-RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
-    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
-    apk update && \
-    apk add --no-cache openssl
+# Install required system dependencies with retries
+RUN apt-get update || apt-get update && \
+    apt-get install -y --no-install-recommends \
+    ca-certificates \
+    openssl \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copier les fichiers nécessaires pour les dépendances
+# Install dependencies first for better caching
 COPY package*.json ./
-COPY prisma ./prisma/
+COPY prisma ./prisma
 
-# Installer les dépendances et tsx
+# Install Node.js dependencies
 RUN npm ci
-RUN npm install -g tsx
 
-# Installer Prisma CLI globalement
-RUN npm install -g prisma
+# Copy the rest of the application
+COPY . .
 
-# Générer le client Prisma
+# Set environment to production
+ENV NODE_ENV=production
+
+# Generate Prisma Client during build
 RUN npx prisma generate
 
-# Commande par défaut pour appliquer les migrations
-CMD ["npx", "prisma", "migrate", "deploy"]
+# Build the application
+RUN npm run build
 
-# Commande par défaut pour exécuter les migrations
-CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma generate"]
+# Expose the port the app runs on
+EXPOSE 3000
+
+# Run migrations and start the application
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && npm start"]

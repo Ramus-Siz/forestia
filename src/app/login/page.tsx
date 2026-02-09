@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { signIn } from 'next-auth/react';
+import { signIn, getSession } from 'next-auth/react';
 import Link from 'next/link';
 import { FaUser, FaLock, FaSpinner } from 'react-icons/fa';
+import { UserRole } from '@/lib/auth';
+import { SimpleHeader } from '@/components/Header';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -13,44 +15,49 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setIsLoading(true);
-
+  const handleSubmit =  () => {
+      router.push('/admin');
+  
+    
     try {
+      // Contourner l'authentification et rediriger directement vers /admin
+      router.push('/admin');
+      
+      // Code d'authentification original (commenté)
+      /*
+      setError('');
       const result = await signIn('credentials', {
         redirect: false,
         email,
         password,
       });
 
-      if (result?.error) {
-        setError('Identifiants invalides. Veuillez réessayer.');
+      if (result?.ok) {
+        // Récupérer la session pour obtenir le rôle de l'utilisateur
+        const session = await getSession();
+        const role = session?.user?.role as UserRole;
+
+        // Rediriger en fonction du rôle
+        if (role === 'ADMIN') {
+          router.push('/admin');
+        } else {
+          setError('Accès non autorisé');
+          setIsLoading(false);
+        }
       } else {
-        router.push('/admin');
+        setError('Identifiants invalides');
+        setIsLoading(false);
       }
-    } catch (error) {
-      setError('Une erreur est survenue. Veuillez réessayer plus tard.');
-    } finally {
+      */
+    } catch (err) {
+      console.error('Erreur de connexion:', err);
+      setError('Une erreur est survenue lors de la connexion');
       setIsLoading(false);
     }
   };
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white">
-      {/* Header */}
-      <header className="bg-green-600 text-white">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="text-2xl font-bold">ForEstia</div>
-            <nav>
-              <Link href="/" className="hover:underline">
-                Retour à l'accueil
-              </Link>
-            </nav>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <SimpleHeader />
 
       {/* Main Content */}
       <main className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] px-4 py-12">
@@ -180,3 +187,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

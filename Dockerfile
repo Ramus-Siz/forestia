@@ -1,54 +1,36 @@
-# Étape de construction
-FROM node:20-alpine AS builder
+FROM node:20-slim
 
-# Configurer le miroir Alpine et installer les dépendances système
-RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
-    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
-    apk update && \
-    apk add --no-cache openssl
+# Install required system dependencies with retries
+RUN apt-get update || apt-get update && \
+    apt-get install -y --no-install-recommends \
+    ca-certificates \
+    openssl \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copier les fichiers de dépendances
+# Install dependencies first for better caching
 COPY package*.json ./
-COPY prisma ./prisma/
+COPY prisma ./prisma
 
-# Installer les dépendances
+# Install Node.js dependencies
 RUN npm ci
 
-# Installer Prisma CLI globalement
-RUN npm install -g prisma
-
-# Générer le client Prisma
-RUN npx prisma generate
-
-# Copier le reste du code source
+# Copy the rest of the application
 COPY . .
 
-# Construire l'application
+# Set environment to production
+ENV NODE_ENV=production
+
+# Generate Prisma Client during build
+RUN npx prisma generate
+
+# Build the application
 RUN npm run build
 
-# Étape d'exécution
-FROM node:20-alpine
-
-# Configurer le miroir Alpine
-RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/main" > /etc/apk/repositories && \
-    echo "https://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
-    apk update && \
-    apk add --no-cache openssl
-
-WORKDIR /app
-
-# Copier les fichiers nécessaires depuis le builder
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/next.config.js ./next.config.js
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/prisma ./prisma
-
-# Exposer le port 3000
+# Expose the port the app runs on
 EXPOSE 3000
 
-# Commande de démarrage
+# Start the application
 CMD ["npm", "start"]

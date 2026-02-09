@@ -1,11 +1,32 @@
 "use client";
 
-import { Geist, Geist_Mono } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"] });
-const geistMono = Geist_Mono({ subsets: ["latin"] });
+// Using system fonts as fallback
+const systemFonts = [
+  '-apple-system',
+  'BlinkMacSystemFont',
+  '"Segoe UI"',
+  'Roboto',
+  '"Helvetica Neue"',
+  'Arial',
+  'sans-serif',
+  '"Apple Color Emoji"',
+  '"Segoe UI Emoji"',
+  '"Segoe UI Symbol"',
+].join(',');
+
+const monoFonts = [
+  'ui-monospace',
+  'SFMono-Regular',
+  'Menlo',
+  'Monaco',
+  'Consolas',
+  '"Liberation Mono"',
+  '"Courier New"',
+  'monospace'
+].join(',');
 
 export default function RootLayout({
   children,
@@ -14,7 +35,23 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fr">
-      <body className={`${geist.className} ${geistMono.className}`}>
+      <head>
+        <style jsx global>{`
+          :root {
+            --font-sans: ${systemFonts};
+            --font-mono: ${monoFonts};
+          }
+          
+          body {
+            font-family: var(--font-sans);
+          }
+          
+          code, pre, kbd, samp {
+            font-family: var(--font-mono);
+          }
+        `}</style>
+      </head>
+      <body>
         <SessionProvider>
           {children}
         </SessionProvider>

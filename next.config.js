@@ -1,20 +1,38 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  images: {
-    domains: ['localhost'],
-  },
+  // Explicitly opt-out of Turbopack
   experimental: {
-    serverActions: true,
+    serverActions: {
+      bodySizeLimit: '2mb',
+    },
+    // Disable Turbopack
+    turbo: false,
   },
-  // Désactiver la vérification TypeScript pendant le build
+  // Disable Turbopack
+  webpack: (config, { isServer }) => {
+    // Important: return the modified config
+    return config;
+  },
+  // Configure images
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+  // Disable TypeScript checking during build
   typescript: {
     ignoreBuildErrors: true,
   },
-  // Désactiver la vérification ESLint pendant le build
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
+  // Disable font optimization in development
+  optimizeFonts: process.env.NODE_ENV === 'production',
 }
 
-module.exports = nextConfig
+// Apply next-fonts configuration
+const withFonts = require('next-fonts');
+module.exports = withFonts(nextConfig);
